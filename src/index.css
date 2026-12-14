@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-pine: #0c5a34;
+  --color-berry: #d62839;
+  --color-gold: #ffd23f;
+  --color-snow: #ffffff;
+  --color-ink: #12301f;
+  --font-display: 'Changa One', 'Arial Black', sans-serif;
+  --font-sans: Arial, Helvetica, sans-serif;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-snow);
+  font-family: var(--font-sans);
+}
+body {
+  margin: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
