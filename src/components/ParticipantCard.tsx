@@ -9,9 +9,12 @@ interface Props {
   givesTo?: Participant;
   canRemove: boolean;
   onRemove: (p: Participant) => void;
+  /** Genera y guarda la carta de esta persona SIN mostrarla (para pasársela por WhatsApp sin verla). */
+  onSendCard?: (p: Participant) => void;
+  sendingCard?: boolean;
 }
 
-export function ParticipantCard({ participant: p, givesTo, canRemove, onRemove }: Props) {
+export function ParticipantCard({ participant: p, givesTo, canRemove, onRemove, onSendCard, sendingCard }: Props) {
   const [open, setOpen] = useState(false);
   const ch = characterOf(p.characterId);
   const photos = p.tastes.flatMap((t) => (t.kind === 'photo' ? t.photos : []));
@@ -45,6 +48,17 @@ export function ParticipantCard({ participant: p, givesTo, canRemove, onRemove }
         <p className="m-0 bg-gold px-4 py-2 text-sm uppercase">
           Le regala a <strong className="font-display text-lg normal-case">{givesTo.name}</strong>
         </p>
+      )}
+
+      {onSendCard && (
+        <button
+          type="button"
+          onClick={() => onSendCard(p)}
+          disabled={sendingCard}
+          className="min-h-11 cursor-pointer bg-berry px-4 py-2 text-left text-sm uppercase text-snow hover:bg-pine disabled:cursor-wait disabled:opacity-60"
+        >
+          {sendingCard ? 'Preparando…' : `↓ Descargar la carta de ${p.name} (sin verla)`}
+        </button>
       )}
 
       {open && (

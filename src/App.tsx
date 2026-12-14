@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { adminApi, logout } from './api/client';
+import { buildCardImage } from './api/cardImage';
+import { saveImage, slug } from './api/saveImage';
+import { AddParticipantDialog } from './components/AddParticipantDialog';
 import type { Participant } from './api/contract';
 import { LoginForm } from './components/LoginForm';
 import { Button } from './components/Button';
@@ -16,6 +19,9 @@ export default function App() {
   // Oculto por defecto: quien administra también puede participar y no debería ver las parejas por accidente.
   const [showPairs, setShowPairs] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [cardFor, setCardFor] = useState<string | null>(null);
+  const [cardError, setCardError] = useState('');
 
   if (unauthorized) return <LoginForm onLoggedIn={() => void refresh()} />;
 
@@ -32,6 +38,22 @@ export default function App() {
   const started = data.status === 'started';
   const byId = new Map(data.participants.map((p) => [p.id, p]));
   const enough = data.participants.length >= 2;
+
+  // Arma la carta de a quién le toca a `giver` y la guarda/comparte directo: el admin nunca la ve en pantalla.
+  // El nombre del archivo lleva el de quien la recibe (el que regala), nunca el de la persona sorteada.
+  const sendCard = async (giver: Participant) => {
+    const target = byId.get(data.assignments[giver.id] ?? '');
+    if (!target) return;
+    setCardFor(giver.id);
+    setCardError('');
+    try {
+      await saveImage(await buildCardImage(target), `carta-${slug(giver.name)}.png`);
+    } catch (e) {
+      setCardError(e instanceof Error ? e.message : 'No se pudo preparar la carta.');
+    } finally {
+      setCardFor(null);
+    }
+  };
 
   const run = async () => {
     if (!action) return;
@@ -100,9 +122,14 @@ export default function App() {
               </Button>
             </>
           ) : (
-            <Button tone="berry" disabled={!enough} onClick={() => setAction({ kind: 'start' })}>
+            <>
+              <Button tone="gold" onClick={() => setAdding(true)}>
+                + Agregar participante
+              </Button>
+              <Button tone="berry" disabled={!enough} onClick={() => setAction({ kind: 'start' })}>
               Comenzar intercambio
-            </Button>
+              </Button>
+            </>
           )}
         </div>
       </section>
@@ -129,9 +156,17 @@ export default function App() {
               givesTo={started && showPairs ? byId.get(data.assignments[p.id] ?? '') : undefined}
               canRemove={!started}
               onRemove={(participant) => setAction({ kind: 'remove', participant })}
+              onSendCard={started ? (g) => void sendCard(g) : undefined}
+              sendingCard={cardFor === p.id}
             />
           ))}
         </ul>
+      )}
+
+      {cardError && (
+        <p role="alert" className="m-0 bg-berry px-4 py-3 text-sm">
+          {cardError}
+        </p>
       )}
 
       {started && (
@@ -161,8 +196,9 @@ export default function App() {
 
       {started && (
         <p className="m-0 text-xs uppercase text-snow/70">
-          Los participantes ven la animación en sus celulares y reciben su carta. Para empezar de nuevo, reinicia el
-          intercambio.
+          Los participantes ven la animación en sus celulares y reciben su carta. A quien no use la app, toca «Descargar
+          la carta» en su tarjeta: en el celular se abre «Compartir» (WhatsApp) y en la computadora se descarga el
+          archivo, sin mostrarte quién le tocó. Para empezar de nuevo, reinicia el intercambio.
         </p>
       )}
 
@@ -171,6 +207,16 @@ export default function App() {
           Borrar todo (incluidos los participantes)
         </Button>
       </footer>
+
+      {adding && (
+        <AddParticipantDialog
+          onCancel={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false);
+            void refresh();
+          }}
+        />
+      )}
 
       {action && (
         <ConfirmDialog
