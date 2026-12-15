@@ -12,9 +12,23 @@ interface Props {
   /** Genera y guarda la carta de esta persona SIN mostrarla (para pasársela por WhatsApp sin verla). */
   onSendCard?: (p: Participant) => void;
   sendingCard?: boolean;
+  /** Guarda las fotos que subió la persona sorteada (sin mostrarlas). */
+  onSendPhotos?: (p: Participant) => void;
+  photoCount?: number;
+  sendingPhotos?: boolean;
 }
 
-export function ParticipantCard({ participant: p, givesTo, canRemove, onRemove, onSendCard, sendingCard }: Props) {
+export function ParticipantCard({
+  participant: p,
+  givesTo,
+  canRemove,
+  onRemove,
+  onSendCard,
+  sendingCard,
+  onSendPhotos,
+  photoCount = 0,
+  sendingPhotos,
+}: Props) {
   const [open, setOpen] = useState(false);
   const ch = characterOf(p.characterId);
   const photos = p.tastes.flatMap((t) => (t.kind === 'photo' ? t.photos : []));
@@ -55,9 +69,20 @@ export function ParticipantCard({ participant: p, givesTo, canRemove, onRemove, 
           type="button"
           onClick={() => onSendCard(p)}
           disabled={sendingCard}
-          className="min-h-11 cursor-pointer bg-berry px-4 py-2 text-left text-sm uppercase text-snow hover:bg-pine disabled:cursor-wait disabled:opacity-60"
+          className="min-h-11 cursor-pointer bg-berry px-4 py-3 text-left text-sm uppercase text-snow hover:bg-pine disabled:cursor-wait disabled:opacity-60"
         >
-          {sendingCard ? 'Preparando…' : `↓ Descargar la carta de ${p.name} (sin verla)`}
+          {sendingCard ? 'Preparando…' : `↓ Carta para ${p.name}`}
+        </button>
+      )}
+
+      {onSendPhotos && photoCount > 0 && (
+        <button
+          type="button"
+          onClick={() => onSendPhotos(p)}
+          disabled={sendingPhotos}
+          className="min-h-11 cursor-pointer bg-pine px-4 py-3 text-left text-sm uppercase text-snow hover:bg-ink disabled:cursor-wait disabled:opacity-60"
+        >
+          {sendingPhotos ? 'Preparando…' : `↓ Fotos para ${p.name} (${photoCount})`}
         </button>
       )}
 

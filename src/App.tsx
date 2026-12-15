@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { adminApi, logout } from './api/client';
 import { buildCardImage } from './api/cardImage';
-import { saveImage, slug } from './api/saveImage';
+import { fetchImage, saveImage, saveImages, slug } from './api/saveImage';
 import { AddParticipantDialog } from './components/AddParticipantDialog';
 import type { Participant } from './api/contract';
 import { LoginForm } from './components/LoginForm';
@@ -22,6 +22,7 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [cardFor, setCardFor] = useState<string | null>(null);
   const [cardError, setCardError] = useState('');
+  const [photosFor, setPhotosFor] = useState<string | null>(null);
 
   if (unauthorized) return <LoginForm onLoggedIn={() => void refresh()} />;
 
@@ -52,6 +53,30 @@ export default function App() {
       setCardError(e instanceof Error ? e.message : 'No se pudo preparar la carta.');
     } finally {
       setCardFor(null);
+    }
+  };
+
+  const photosOf = (giver: Participant) =>
+    (byId.get(data.assignments[giver.id] ?? '')?.tastes ?? []).flatMap((t) => (t.kind === 'photo' ? t.photos : []));
+
+  // Igual que la carta: sin mostrarlas, y con nombre de archivo del que regala (no del sorteado).
+  const sendPhotos = async (giver: Participant) => {
+    const urls = photosOf(giver);
+    if (urls.length === 0) return;
+    setPhotosFor(giver.id);
+    setCardError('');
+    try {
+      const items = await Promise.all(
+        urls.map(async (url, i) => {
+          const blob = await fetchImage(url);
+          return { blob, filename: `fotos-${slug(giver.name)}-${i + 1}.${blob.type.includes('png') ? 'png' : 'jpg'}` };
+        }),
+      );
+      await saveImages(items);
+    } catch (e) {
+      setCardError(e instanceof Error ? e.message : 'No se pudieron preparar las fotos.');
+    } finally {
+      setPhotosFor(null);
     }
   };
 
@@ -127,7 +152,7 @@ export default function App() {
                 + Agregar participante
               </Button>
               <Button tone="berry" disabled={!enough} onClick={() => setAction({ kind: 'start' })}>
-              Comenzar intercambio
+                Comenzar intercambio
               </Button>
             </>
           )}
@@ -158,6 +183,9 @@ export default function App() {
               onRemove={(participant) => setAction({ kind: 'remove', participant })}
               onSendCard={started ? (g) => void sendCard(g) : undefined}
               sendingCard={cardFor === p.id}
+              onSendPhotos={started ? (g) => void sendPhotos(g) : undefined}
+              photoCount={started ? photosOf(p).length : 0}
+              sendingPhotos={photosFor === p.id}
             />
           ))}
         </ul>
